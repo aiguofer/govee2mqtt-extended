@@ -857,6 +857,12 @@ async fn mqtt_light_command(
                 .device_set_scene_with_music_color(&device, effect, command.color)
                 .await
                 .context("mqtt_light_command: state.device_set_scene")?;
+            // A Platform API scene isn't followed by a status poll, so tell HA
+            // now rather than at the next regular poll.
+            state
+                .notify_of_state_change(&device.id)
+                .await
+                .context("mqtt_light_command: state.notify_of_state_change")?;
             // A Music effect can carry one RGB colour in the same Platform API
             // struct; its presence disables autoColor. Ordinary scenes still
             // ignore colour and temperature, as before. Brightness is okay.
