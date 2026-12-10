@@ -41,7 +41,7 @@ cd "$repo_root"
 remote_url=$(git remote get-url "$release_remote") ||
   fail "missing $release_remote remote"
 case "$remote_url" in
-  https://github.com/florianhorner/govee2mqtt-extended|https://github.com/florianhorner/govee2mqtt-extended.git|git@github.com:florianhorner/govee2mqtt-extended.git|ssh://git@github.com/florianhorner/govee2mqtt-extended.git) ;;
+  https://github.com/aiguofer/govee2mqtt-extended|https://github.com/aiguofer/govee2mqtt-extended.git|git@github.com:aiguofer/govee2mqtt-extended.git|ssh://git@github.com/aiguofer/govee2mqtt-extended.git) ;;
   *) fail "$release_remote does not point at the owned fork: $remote_url" ;;
 esac
 

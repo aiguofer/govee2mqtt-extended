@@ -4,7 +4,7 @@ ARG BUILD_FROM
 # main, so a tag build reading :latest can package a different commit than the
 # tag. The default keeps Supervisor local builds, which pass only BUILD_FROM,
 # working unchanged.
-ARG GOVEE_IMAGE=ghcr.io/florianhorner/govee2mqtt:latest
+ARG GOVEE_IMAGE=ghcr.io/aiguofer/govee2mqtt:latest
 FROM ${GOVEE_IMAGE} AS govee2mqtt
 FROM $BUILD_FROM
 COPY run.sh /run.sh

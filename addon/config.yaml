@@ -1,10 +1,10 @@
 name: Govee2MQTT Bridge (Fork)
-image: ghcr.io/florianhorner/govee2mqtt-{arch}
+image: ghcr.io/aiguofer/govee2mqtt-{arch}
 version: "2026.12.05-11cafa5f"
 slug: govee2mqtt
 stage: experimental
 description: Fork of wez/govee2mqtt with device fixes, crash hardening, and scene cycling. Prefer upstream unless you need these specific changes.
-url: https://github.com/florianhorner/govee2mqtt-extended
+url: https://github.com/aiguofer/govee2mqtt-extended
 arch:
   - amd64
   - aarch64
