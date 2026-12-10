@@ -103,6 +103,12 @@ multicast traffic. Try these alternatives in order:
 
 [More about LAN API troubleshooting](LAN.md)
 
+### Scenes via the LAN API
+
+|CLI|ENV|App Config|Default|What it does|
+|---|---|----------|-------|------------|
+|n/a|`GOVEE_PREFER_LAN_SCENES=true`|`prefer_lan_scenes`|*(off)*|With an API key configured, scenes go through the Platform API (Govee's cloud) by default. With this option, catalog scenes are sent via the LAN API first while the device answers LAN status queries, and fall back to the Platform API if the device stops answering. DIY scenes, snapshots and music modes still use the Platform API, as do models known to ignore LAN scenes (H6006). Some models do not play every scene correctly via the LAN API ([#353](https://github.com/wez/govee2mqtt/issues/353), [#354](https://github.com/wez/govee2mqtt/issues/354)), so check your scenes.|
+
 ### Polling behavior on congested networks
 
 Govee2MQTT polls every LAN device for its status at least every 30 seconds

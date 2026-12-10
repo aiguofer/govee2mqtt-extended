@@ -87,6 +87,10 @@ if bashio::config.has_value scan ; then
   export GOVEE_LAN_SCAN="$(bashio::config scan)"
 fi
 
+if bashio::config.has_value prefer_lan_scenes ; then
+  export GOVEE_PREFER_LAN_SCENES="$(bashio::config prefer_lan_scenes)"
+fi
+
 if bashio::config.has_value lan_query_attempts ; then
   export GOVEE_LAN_QUERY_ATTEMPTS="$(bashio::config lan_query_attempts)"
 fi

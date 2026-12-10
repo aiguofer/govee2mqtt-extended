@@ -39,6 +39,10 @@ pub struct Quirk {
     /// their state.
     pub iot_api_supported: bool,
     pub show_as_preset_buttons: Option<&'static [&'static str]>,
+    /// The device ignores scene packets sent via the LAN API,
+    /// while still answering LAN status queries, so scenes must
+    /// always go through the Platform API.
+    pub lan_scenes_unsupported: bool,
 }
 
 impl Quirk {
@@ -61,6 +65,7 @@ impl Quirk {
             platform_humidity_sensor_units: None,
             iot_api_supported: false,
             show_as_preset_buttons: None,
+            lan_scenes_unsupported: false,
         }
     }
 
@@ -138,6 +143,11 @@ impl Quirk {
         self
     }
 
+    pub fn with_cloud_scenes(mut self) -> Self {
+        self.lan_scenes_unsupported = true;
+        self
+    }
+
     pub fn with_ble_only(mut self, ble_only: bool) -> Self {
         self.ble_only = ble_only;
         self
@@ -183,6 +193,9 @@ fn load_quirks() -> HashMap<String, Quirk> {
         // Color temperature is more restrictive than the fallback range
         // <https://github.com/wez/govee2mqtt/issues/511>
         Quirk::lan_api_capable_light("H6022", BULB).with_color_temp_range(2700, 6500),
+        // Firmware 1.01.25 silently ignores LAN scene packets but
+        // answers LAN status queries, so the LAN attempt can't detect it.
+        Quirk::lan_api_capable_light("H6006", BULB).with_cloud_scenes(),
         Quirk::lan_api_capable_light("H610A", STRIP),
         // At the time of writing, the metadata
         // returned by Govee is completely bogus for this
@@ -364,5 +377,15 @@ mod test {
         assert_eq!(quirk.device_type, DeviceType::Light);
         assert_eq!(quirk.icon.as_ref(), FLOOR_LAMP);
         assert!(quirk.lan_api_capable);
+    }
+
+    #[test]
+    fn h6006_uses_cloud_scenes() {
+        let Some(quirk) = resolve_quirk("H6006") else {
+            panic!("H6006 quirk must be registered");
+        };
+        assert!(quirk.lan_api_capable);
+        assert!(quirk.lan_scenes_unsupported);
+        assert!(!resolve_quirk("H7021").unwrap().lan_scenes_unsupported);
     }
 }

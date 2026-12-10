@@ -76,6 +76,13 @@ configuration:
       Comma-separated list of IP addresses to scan directly.
       Use this to target specific Govee devices (assign them
       static IPs first) or broadcast addresses for other subnets.
+  prefer_lan_scenes:
+    name: Prefer LAN API for Scenes
+    description: >-
+      With an API key configured, scenes go through Govee's cloud by
+      default. Enable this to send catalog scenes via the LAN API first
+      and fall back to the cloud if that fails. Some models do not play
+      every scene correctly via the LAN API, so check your scenes.
   global_broadcast:
     name: Global Broadcast Discovery
     description: >-
