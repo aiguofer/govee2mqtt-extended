@@ -1,6 +1,6 @@
 name: Govee2MQTT Bridge (Fork)
 image: ghcr.io/aiguofer/govee2mqtt-{arch}
-version: "2026.12.10-c2e004d4"
+version: "2026.12.10-7d6cb826"
 slug: govee2mqtt
 stage: experimental
 description: Fork of wez/govee2mqtt with device fixes, crash hardening, and scene cycling. Prefer upstream unless you need these specific changes.
