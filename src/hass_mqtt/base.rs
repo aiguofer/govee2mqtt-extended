@@ -1,14 +1,16 @@
 use crate::service::device::Device as ServiceDevice;
-use crate::service::hass::topic_safe_id;
+use crate::service::hass::{availability_topic, device_availability_topic, topic_safe_id};
 use crate::version_info::govee_version;
-use serde::Serialize;
+use serde::ser::SerializeMap;
+use serde::{Serialize, Serializer};
 
 const MODEL: &str = "gv2mqtt";
 const URL: &str = "https://github.com/wez/govee2mqtt";
 
 #[derive(Serialize, Clone, Debug, Default)]
 pub struct EntityConfig {
-    pub availability_topic: String,
+    #[serde(flatten)]
+    pub availability: Availability,
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device_class: Option<&'static str>,
@@ -19,6 +21,53 @@ pub struct EntityConfig {
     pub entity_category: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+}
+
+/// The topics that decide whether Home Assistant shows an entity as available.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Availability {
+    /// Follows the bridge only, for entities that work while their device is off.
+    #[default]
+    Bridge,
+    /// Follows the bridge and the device, so the entity goes unavailable when
+    /// the device stops answering (e.g. it is unplugged).
+    Device(String),
+}
+
+impl Availability {
+    pub fn for_device(device: &ServiceDevice) -> Self {
+        Self::Device(device_availability_topic(device))
+    }
+}
+
+impl Serialize for Availability {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        #[derive(Serialize)]
+        struct Topic {
+            topic: String,
+        }
+
+        let mut map = serializer.serialize_map(None)?;
+        match self {
+            Self::Bridge => map.serialize_entry("availability_topic", &availability_topic())?,
+            Self::Device(topic) => {
+                // Home Assistant rejects `availability_topic` alongside `availability`.
+                map.serialize_entry(
+                    "availability",
+                    &[
+                        Topic {
+                            topic: availability_topic(),
+                        },
+                        Topic {
+                            topic: topic.clone(),
+                        },
+                    ],
+                )?;
+                map.serialize_entry("availability_mode", "all")?;
+            }
+        }
+        map.end()
+    }
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -86,5 +135,34 @@ impl Device {
             identifiers: vec!["gv2mqtt".to_string()],
             connections: vec![],
         }
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    /// Home Assistant refuses a config that has both `availability_topic` and
+    /// `availability`, so a device entity must carry only the list.
+    #[test]
+    fn availability_serializes_one_form() {
+        let bridge = serde_json::to_value(EntityConfig::default()).unwrap();
+        assert_eq!(bridge["availability_topic"], "gv2mqtt/availability");
+        assert!(bridge.get("availability").is_none());
+
+        let device = serde_json::to_value(EntityConfig {
+            availability: Availability::Device("gv2mqtt/abc/availability".to_string()),
+            ..Default::default()
+        })
+        .unwrap();
+        assert!(device.get("availability_topic").is_none());
+        assert_eq!(
+            device["availability"],
+            serde_json::json!([
+                {"topic": "gv2mqtt/availability"},
+                {"topic": "gv2mqtt/abc/availability"},
+            ])
+        );
+        assert_eq!(device["availability_mode"], "all");
     }
 }

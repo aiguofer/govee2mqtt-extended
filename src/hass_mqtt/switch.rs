@@ -1,4 +1,4 @@
-use crate::hass_mqtt::base::{Device, EntityConfig, Origin};
+use crate::hass_mqtt::base::{Availability, Device, EntityConfig, Origin};
 use crate::hass_mqtt::command_routes::{instantiate_route, SWITCH_COMMAND_ROUTE};
 use crate::hass_mqtt::instance::{
     discovery_config, publish_entity_config, DiscoveryConfig, EntityInstance,
@@ -6,8 +6,7 @@ use crate::hass_mqtt::instance::{
 use crate::platform_api::DeviceCapability;
 use crate::service::device::Device as ServiceDevice;
 use crate::service::hass::{
-    availability_topic, camel_case_to_space_separated, switch_instance_state_topic, topic_safe_id,
-    HassClient,
+    camel_case_to_space_separated, switch_instance_state_topic, topic_safe_id, HassClient,
 };
 use crate::service::state::StateHandle;
 use async_trait::async_trait;
@@ -33,12 +32,11 @@ impl SwitchConfig {
             &[("id", &id), ("instance", &instance.instance)],
         )?;
         let state_topic = switch_instance_state_topic(device, &instance.instance);
-        let availability_topic = availability_topic();
         let unique_id = format!("gv2mqtt-{id}-{inst}", inst = instance.instance);
 
         Ok(Self {
             base: EntityConfig {
-                availability_topic,
+                availability: Availability::for_device(device),
                 name: Some(camel_case_to_space_separated(&instance.instance)),
                 device_class: None,
                 origin: Origin::default(),

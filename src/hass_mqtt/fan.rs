@@ -9,7 +9,7 @@
 //!
 //! <https://www.home-assistant.io/integrations/fan.mqtt/>
 
-use crate::hass_mqtt::base::{Device, EntityConfig, Origin};
+use crate::hass_mqtt::base::{Availability, Device, EntityConfig, Origin};
 use crate::hass_mqtt::command_routes::{
     instantiate_route, CommandTopic, FAN_COMMAND_ROUTE, FAN_SET_PERCENTAGE_ROUTE,
     SET_WORK_MODE_ROUTE, SWITCH_COMMAND_ROUTE,
@@ -17,7 +17,7 @@ use crate::hass_mqtt::command_routes::{
 use crate::hass_mqtt::instance::{discovery_config, DiscoveryConfig, EntityInstance};
 use crate::hass_mqtt::work_mode::{ParsedWorkMode, SpeedAxis};
 use crate::service::device::Device as ServiceDevice;
-use crate::service::hass::{availability_topic, topic_safe_id, HassClient, IdParameter};
+use crate::service::hass::{topic_safe_id, HassClient, IdParameter};
 use crate::service::state::StateHandle;
 use anyhow::{anyhow, Context};
 use async_trait::async_trait;
@@ -236,7 +236,7 @@ impl Fan {
         Ok(Some(Self {
             fan: FanConfig {
                 base: EntityConfig {
-                    availability_topic: availability_topic(),
+                    availability: Availability::for_device(device),
                     // The fan IS the device's primary control, so it takes the
                     // device name rather than adding a suffix.
                     name: None,

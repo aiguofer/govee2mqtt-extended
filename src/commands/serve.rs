@@ -1,7 +1,7 @@
 use crate::lan_api::Client as LanClient;
 use crate::platform_api::{DeviceType, GoveeApiClient, HttpDeviceInfo};
 use crate::service::device::Device;
-use crate::service::hass::spawn_hass_integration;
+use crate::service::hass::{device_availability_topic, spawn_hass_integration};
 use crate::service::http::run_http_server;
 use crate::service::iot::start_iot_client;
 use crate::service::state::StateHandle;
@@ -106,12 +106,49 @@ async fn poll_single_device(state: &StateHandle, device: &Device) -> anyhow::Res
     Ok(())
 }
 
+/// Publish a device's availability the first time and whenever it changes.
+async fn publish_device_availability(
+    state: &StateHandle,
+    id: &str,
+    published: &mut HashMap<String, bool>,
+) -> anyhow::Result<()> {
+    let (Some(device), Some(client)) =
+        (state.device_by_id(id).await, state.get_hass_client().await)
+    else {
+        return Ok(());
+    };
+    let available = device.is_available(Utc::now());
+    let previous = published.get(id).copied();
+    if previous == Some(available) {
+        return Ok(());
+    }
+    if !available {
+        log::info!("{device} stopped responding; marking it unavailable");
+    } else if previous.is_some() {
+        log::info!("{device} is responding again; marking it available");
+    }
+    client
+        .publish_retained(
+            device_availability_topic(&device),
+            if available { "online" } else { "offline" },
+        )
+        .await?;
+    published.insert(id.to_string(), available);
+    Ok(())
+}
+
 async fn periodic_state_poll(state: StateHandle) -> anyhow::Result<()> {
     sleep(Duration::from_secs(20)).await;
+    let mut published_availability = HashMap::new();
     loop {
         for d in state.devices().await {
             if let Err(err) = poll_single_device(&state, &d).await {
                 log::error!("while polling {d}: {err:#}");
+            }
+            if let Err(err) =
+                publish_device_availability(&state, &d.id, &mut published_availability).await
+            {
+                log::error!("while publishing availability of {d}: {err:#}");
             }
         }
 

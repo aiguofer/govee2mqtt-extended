@@ -1,4 +1,4 @@
-use crate::hass_mqtt::base::{Device, EntityConfig, Origin};
+use crate::hass_mqtt::base::{Availability, Device, EntityConfig, Origin};
 use crate::hass_mqtt::command_routes::{
     instantiate_route, MUSIC_SENSITIVITY_COMMAND_ROUTE, NUMBER_COMMAND_ROUTE,
 };
@@ -7,9 +7,7 @@ use crate::hass_mqtt::instance::{
 };
 use crate::hass_mqtt::work_mode::ParsedWorkMode;
 use crate::service::device::Device as ServiceDevice;
-use crate::service::hass::{
-    availability_topic, topic_safe_id, topic_safe_string, HassClient, IdParameter,
-};
+use crate::service::hass::{topic_safe_id, topic_safe_string, HassClient, IdParameter};
 use crate::service::state::StateHandle;
 use anyhow::anyhow;
 use async_trait::async_trait;
@@ -93,13 +91,12 @@ impl WorkModeNumber {
         )?;
         let state_topic = format!("gv2mqtt/number/{id}/state/{mode}");
 
-        let availability_topic = availability_topic();
         let unique_id = format!("gv2mqtt-{id}-{mode}-number");
 
         Ok(Self {
             number: NumberConfig {
                 base: EntityConfig {
-                    availability_topic,
+                    availability: Availability::for_device(device),
                     name: Some(label),
                     device_class: None,
                     origin: Origin::default(),
@@ -284,7 +281,7 @@ impl MusicSensitivityNumber {
         Ok(Self {
             number: NumberConfig {
                 base: EntityConfig {
-                    availability_topic: availability_topic(),
+                    availability: Availability::for_device(device),
                     name: Some("Music Sensitivity".to_string()),
                     device_class: None,
                     origin: Origin::default(),

@@ -214,6 +214,20 @@ impl Device {
         self.lan_device.as_ref().map(|device| device.ip)
     }
 
+    /// Whether the device looks reachable. The poll loop asks a LAN device
+    /// for its status every 30 seconds, so a long silence means it lost power
+    /// or left the network. Other devices rely on the Platform API's `online`.
+    pub fn is_available(&self, now: DateTime<Utc>) -> bool {
+        if self.lan_device.is_some() {
+            if let Some(last) = self.last_lan_device_status_update {
+                return now - last <= chrono::Duration::seconds(120);
+            }
+        }
+        self.compute_http_device_state()
+            .and_then(|state| state.online)
+            != Some(false)
+    }
+
     pub fn set_last_polled(&mut self) {
         self.last_polled.replace(Utc::now());
     }
@@ -874,6 +888,59 @@ mod test {
 
         device.last_lan_device_status_update = Some(Utc::now() - chrono::Duration::minutes(10));
         assert!(!device.lan_status_is_recent(max_age));
+    }
+
+    /// An unplugged LAN device stops answering status polls; after a couple
+    /// of minutes of silence it must be reported unavailable.
+    #[test]
+    fn lan_device_unavailable_after_silence() {
+        let id = "AA:BB:CC:DD:EE:FF:42:2A";
+        let mut device = Device::new("H6006", id);
+        device.set_lan_device(LanDevice {
+            ip: "127.0.0.1".parse().unwrap(),
+            device: id.to_string(),
+            sku: "H6006".to_string(),
+            ble_version_hard: String::new(),
+            ble_version_soft: String::new(),
+            wifi_version_hard: String::new(),
+            wifi_version_soft: String::new(),
+        });
+        let now = Utc::now();
+
+        // Discovered but not queried yet: no evidence it is gone.
+        assert!(device.is_available(now));
+
+        device.last_lan_device_status_update = Some(now - chrono::Duration::seconds(60));
+        assert!(device.is_available(now));
+
+        device.last_lan_device_status_update = Some(now - chrono::Duration::seconds(121));
+        assert!(!device.is_available(now));
+    }
+
+    /// Without LAN, the Platform API's `online` capability decides.
+    #[test]
+    fn platform_online_decides_without_lan() {
+        let mut device = Device::new("H7124", "AA:BB:CC:DD:EE:FF:42:2A");
+        assert!(device.is_available(Utc::now()));
+
+        let state = |online: bool| -> HttpDeviceState {
+            serde_json::from_value(serde_json::json!({
+                "sku": "H7124",
+                "device": "AA:BB:CC:DD:EE:FF:42:2A",
+                "capabilities": [{
+                    "type": "devices.capabilities.online",
+                    "instance": "online",
+                    "state": {"value": online},
+                }],
+            }))
+            .unwrap()
+        };
+
+        device.set_http_device_state(state(false));
+        assert!(!device.is_available(Utc::now()));
+
+        device.set_http_device_state(state(true));
+        assert!(device.is_available(Utc::now()));
     }
 
     #[test]

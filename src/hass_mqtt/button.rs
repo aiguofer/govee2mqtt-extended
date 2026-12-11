@@ -1,4 +1,4 @@
-use crate::hass_mqtt::base::{Device, EntityConfig, Origin};
+use crate::hass_mqtt::base::{Availability, Device, EntityConfig, Origin};
 use crate::hass_mqtt::command_routes::{
     instantiate_route, CommandTopic, MUSIC_SENSITIVITY_CLEAR_ROUTE, NUMBER_COMMAND_ROUTE,
     REQUEST_PLATFORM_DATA_ROUTE, SCENE_NEXT_ROUTE, SCENE_PREV_ROUTE, SWITCH_COMMAND_ROUTE,
@@ -9,7 +9,7 @@ use crate::hass_mqtt::instance::{
 use crate::platform_api::DeviceCapability;
 use crate::service::device::Device as ServiceDevice;
 use crate::service::hass::{
-    availability_topic, camel_case_to_space_separated, topic_safe_id, topic_safe_string, HassClient,
+    camel_case_to_space_separated, topic_safe_id, topic_safe_string, HassClient,
 };
 use crate::service::state::StateHandle;
 use async_trait::async_trait;
@@ -36,12 +36,11 @@ impl ButtonConfig {
             SWITCH_COMMAND_ROUTE,
             &[("id", &id), ("instance", &instance.instance)],
         )?;
-        let availability_topic = availability_topic();
         let unique_id = format!("gv2mqtt-{id}-{inst}", inst = instance.instance);
 
         Ok(Self {
             base: EntityConfig {
-                availability_topic,
+                availability: Availability::Bridge,
                 name: Some(camel_case_to_space_separated(&instance.instance)),
                 device_class: None,
                 origin: Origin::default(),
@@ -60,7 +59,7 @@ impl ButtonConfig {
         let unique_id = format!("global-{}", topic_safe_string(&name));
         Self {
             base: EntityConfig {
-                availability_topic: availability_topic(),
+                availability: Availability::Bridge,
                 name: Some(name.to_string()),
                 entity_category: None,
                 origin: Origin::default(),
@@ -91,7 +90,7 @@ impl ButtonConfig {
         )?;
         Ok(Self {
             base: EntityConfig {
-                availability_topic: availability_topic(),
+                availability: Availability::Bridge,
                 name: Some(name.to_string()),
                 entity_category: None,
                 origin: Origin::default(),
@@ -111,7 +110,7 @@ impl ButtonConfig {
         let command_topic = instantiate_route(SCENE_NEXT_ROUTE, &[("id", &id)])?;
         Ok(Self {
             base: EntityConfig {
-                availability_topic: availability_topic(),
+                availability: Availability::Bridge,
                 name: Some("Scene Next".to_string()),
                 entity_category: None,
                 origin: Origin::default(),
@@ -138,7 +137,7 @@ impl ButtonConfig {
         let command_topic = instantiate_route(MUSIC_SENSITIVITY_CLEAR_ROUTE, &[("id", &id)])?;
         Ok(Self {
             base: EntityConfig {
-                availability_topic: availability_topic(),
+                availability: Availability::Bridge,
                 name: Some("Clear Music Sensitivity".to_string()),
                 entity_category: Some("config".to_string()),
                 origin: Origin::default(),
@@ -158,7 +157,7 @@ impl ButtonConfig {
         let command_topic = instantiate_route(SCENE_PREV_ROUTE, &[("id", &id)])?;
         Ok(Self {
             base: EntityConfig {
-                availability_topic: availability_topic(),
+                availability: Availability::Bridge,
                 name: Some("Scene Previous".to_string()),
                 entity_category: None,
                 origin: Origin::default(),
@@ -178,7 +177,7 @@ impl ButtonConfig {
         let command_topic = instantiate_route(REQUEST_PLATFORM_DATA_ROUTE, &[("id", &id)])?;
         Ok(Self {
             base: EntityConfig {
-                availability_topic: availability_topic(),
+                availability: Availability::Bridge,
                 name: Some("Request Platform API State".to_string()),
                 entity_category: Some("diagnostic".to_string()),
                 origin: Origin::default(),

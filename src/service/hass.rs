@@ -509,6 +509,21 @@ impl HassClient {
         Ok(())
     }
 
+    pub async fn publish_retained<
+        T: AsRef<str> + std::fmt::Display,
+        P: AsRef<[u8]> + std::fmt::Display,
+    >(
+        &self,
+        topic: T,
+        payload: P,
+    ) -> anyhow::Result<()> {
+        log::trace!("{topic} -> {payload} (retained)");
+        self.client
+            .publish(topic, payload, QoS::AtMostOnce, true)
+            .await?;
+        Ok(())
+    }
+
     pub async fn publish_obj<T: AsRef<str> + std::fmt::Display, P: Serialize>(
         &self,
         topic: T,
@@ -636,6 +651,12 @@ pub fn light_segment_state_topic(device: &ServiceDevice, segment: u32) -> String
 /// via last-will
 pub fn availability_topic() -> String {
     "gv2mqtt/availability".to_string()
+}
+
+/// Retained, so Home Assistant learns each device's availability when it
+/// subscribes, without waiting for the next change.
+pub fn device_availability_topic(device: &ServiceDevice) -> String {
+    format!("gv2mqtt/{id}/availability", id = topic_safe_id(device))
 }
 
 pub fn oneclick_topic() -> anyhow::Result<CommandTopic> {

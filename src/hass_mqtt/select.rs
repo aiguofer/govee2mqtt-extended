@@ -1,4 +1,4 @@
-use crate::hass_mqtt::base::{Device, EntityConfig, Origin};
+use crate::hass_mqtt::base::{Availability, Device, EntityConfig, Origin};
 use crate::hass_mqtt::command_routes::{
     instantiate_route, SET_MODE_SCENE_ROUTE, SET_WORK_MODE_ROUTE,
 };
@@ -7,7 +7,7 @@ use crate::hass_mqtt::instance::{
 };
 use crate::hass_mqtt::work_mode::ParsedWorkMode;
 use crate::service::device::Device as ServiceDevice;
-use crate::service::hass::{availability_topic, topic_safe_id, HassClient, IdParameter};
+use crate::service::hass::{topic_safe_id, HassClient, IdParameter};
 use crate::service::state::StateHandle;
 use anyhow::Context;
 use mosquitto_rs::router::{Params, Payload, State};
@@ -45,13 +45,12 @@ impl WorkModeSelect {
         let id = topic_safe_id(device);
         let command_topic = instantiate_route(SET_WORK_MODE_ROUTE, &[("id", &id)])?;
         let state_topic = format!("gv2mqtt/{id}/notify-work-mode");
-        let availability_topic = availability_topic();
         let unique_id = format!("gv2mqtt-{id}-workMode");
 
         Ok(Self {
             select: SelectConfig {
                 base: EntityConfig {
-                    availability_topic,
+                    availability: Availability::for_device(device),
                     name: Some("Mode".to_string()),
                     device_class: None,
                     origin: Origin::default(),
@@ -143,13 +142,12 @@ impl SceneModeSelect {
         let id = topic_safe_id(device);
         let command_topic = instantiate_route(SET_MODE_SCENE_ROUTE, &[("id", &id)])?;
         let state_topic = format!("gv2mqtt/{id}/notify-mode-scene");
-        let availability_topic = availability_topic();
         let unique_id = format!("gv2mqtt-{id}-mode-scene");
 
         Ok(Some(Self {
             select: SelectConfig {
                 base: EntityConfig {
-                    availability_topic,
+                    availability: Availability::for_device(device),
                     name: Some("Mode/Scene".to_string()),
                     device_class: None,
                     origin: Origin::default(),

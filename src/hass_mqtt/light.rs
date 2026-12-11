@@ -1,4 +1,4 @@
-use crate::hass_mqtt::base::{Device, EntityConfig, Origin};
+use crate::hass_mqtt::base::{Availability, Device, EntityConfig, Origin};
 use crate::hass_mqtt::command_routes::{
     instantiate_route, LIGHT_COMMAND_ROUTE, LIGHT_SEGMENT_COMMAND_ROUTE,
 };
@@ -8,8 +8,7 @@ use crate::hass_mqtt::instance::{
 use crate::platform_api::DeviceType;
 use crate::service::device::Device as ServiceDevice;
 use crate::service::hass::{
-    availability_topic, kelvin_to_mired, light_segment_state_topic, light_state_topic,
-    topic_safe_id, HassClient,
+    kelvin_to_mired, light_segment_state_topic, light_state_topic, topic_safe_id, HassClient,
 };
 use crate::service::state::StateHandle;
 use async_trait::async_trait;
@@ -179,7 +178,6 @@ impl DeviceLight {
             Some(seg) => light_segment_state_topic(device, seg),
             None => light_state_topic(device),
         };
-        let availability_topic = availability_topic();
         let unique_id = format!(
             "gv2mqtt-{id}{seg}",
             seg = segment.map(|n| format!("-{n}")).unwrap_or_default()
@@ -274,7 +272,7 @@ impl DeviceLight {
         Ok(Self {
             light: LightConfig {
                 base: EntityConfig {
-                    availability_topic,
+                    availability: Availability::for_device(device),
                     name,
                     device_class: None,
                     origin: Origin::default(),
@@ -370,7 +368,7 @@ mod test {
     fn light_config_with_color_modes(modes: Vec<String>) -> LightConfig {
         LightConfig {
             base: EntityConfig {
-                availability_topic: "govee/avail".to_string(),
+                availability: Availability::Bridge,
                 name: None,
                 device_class: None,
                 origin: Origin::default(),

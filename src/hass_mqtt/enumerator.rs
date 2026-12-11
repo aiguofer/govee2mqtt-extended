@@ -1,4 +1,4 @@
-use crate::hass_mqtt::base::{Device, EntityConfig, Origin};
+use crate::hass_mqtt::base::{Availability, Device, EntityConfig, Origin};
 use crate::hass_mqtt::button::ButtonConfig;
 use crate::hass_mqtt::climate::TargetTemperatureEntity;
 use crate::hass_mqtt::fan::Fan;
@@ -15,7 +15,7 @@ use crate::hass_mqtt::switch::CapabilitySwitch;
 use crate::hass_mqtt::work_mode::ParsedWorkMode;
 use crate::platform_api::{DeviceCapability, DeviceCapabilityKind, DeviceType};
 use crate::service::device::Device as ServiceDevice;
-use crate::service::hass::{availability_topic, oneclick_topic, purge_cache_topic};
+use crate::service::hass::{oneclick_topic, purge_cache_topic};
 use crate::service::state::StateHandle;
 use crate::version_info::govee_version;
 #[cfg(test)]
@@ -77,7 +77,7 @@ pub(crate) async fn enumerate_scenes(
                     );
                     entities.add(SceneConfig {
                         base: EntityConfig {
-                            availability_topic: availability_topic(),
+                            availability: Availability::Bridge,
                             name: Some(oc.name.to_string()),
                             entity_category: None,
                             origin: Origin::default(),

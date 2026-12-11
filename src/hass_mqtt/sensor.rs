@@ -1,12 +1,12 @@
 use crate::commands::serve::POLL_INTERVAL;
-use crate::hass_mqtt::base::{Device, EntityConfig, Origin};
+use crate::hass_mqtt::base::{Availability, Device, EntityConfig, Origin};
 use crate::hass_mqtt::humidifier::DEVICE_CLASS_HUMIDITY;
 use crate::hass_mqtt::instance::{
     discovery_config, publish_entity_config, DiscoveryConfig, EntityInstance,
 };
 use crate::platform_api::DeviceCapability;
 use crate::service::device::Device as ServiceDevice;
-use crate::service::hass::{availability_topic, topic_safe_id, topic_safe_string, HassClient};
+use crate::service::hass::{topic_safe_id, topic_safe_string, HassClient};
 use crate::service::quirks::{HumidityUnits, Quirk};
 use crate::service::state::StateHandle;
 use crate::temperature::{TemperatureUnits, TemperatureValue, DEVICE_CLASS_TEMPERATURE};
@@ -79,7 +79,7 @@ impl GlobalFixedDiagnostic {
         Self {
             sensor: SensorConfig {
                 base: EntityConfig {
-                    availability_topic: availability_topic(),
+                    availability: Availability::Bridge,
                     name: Some(name),
                     entity_category: Some("diagnostic".to_string()),
                     origin: Origin::default(),
@@ -273,7 +273,7 @@ impl CapabilitySensor {
         Ok(Self {
             sensor: SensorConfig {
                 base: EntityConfig {
-                    availability_topic: availability_topic(),
+                    availability: Availability::for_device(device),
                     name: Some(name),
                     entity_category,
                     origin: Origin::default(),
@@ -371,7 +371,7 @@ impl DeviceStatusDiagnostic {
         Self {
             sensor: SensorConfig {
                 base: EntityConfig {
-                    availability_topic: availability_topic(),
+                    availability: Availability::Bridge,
                     name: Some("Status".to_string()),
                     entity_category: Some("diagnostic".to_string()),
                     origin: Origin::default(),
@@ -464,7 +464,7 @@ impl SceneInfoSensor {
             device_topic_id: topic_safe_id(device),
             sensor: SensorConfig {
                 base: EntityConfig {
-                    availability_topic: availability_topic(),
+                    availability: Availability::Bridge,
                     name: Some("Scene Info".to_string()),
                     entity_category: None,
                     origin: Origin::default(),
