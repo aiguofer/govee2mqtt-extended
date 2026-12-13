@@ -269,7 +269,7 @@ impl GoveeApiClient {
             return Ok(vec![]);
         }
 
-        let key = format!("scene-list-diy-{}-{}", device.sku, device.device);
+        let key = diy_scenes_cache_key(device);
         cache_get(
             CacheGetOptions {
                 topic: "http-api",
@@ -788,6 +788,23 @@ pub struct DeviceListFetch {
     /// When Govee sent this list, in milliseconds since the Unix epoch.
     pub fetched_at_ms: u64,
     pub devices: Vec<HttpDeviceInfo>,
+}
+
+fn diy_scenes_cache_key(device: &HttpDeviceInfo) -> String {
+    format!("scene-list-diy-{}-{}", device.sku, device.device)
+}
+
+/// The device's DIY scenes as last fetched, even if past their soft TTL,
+/// without a network request. None if they were never fetched.
+pub fn cached_device_diy_scenes(device: &HttpDeviceInfo) -> Option<Vec<DeviceCapability>> {
+    if !device.supports_dynamic_scenes() {
+        return Some(vec![]);
+    }
+    crate::cache::read_cached_value(
+        &crate::cache::CACHE.load(),
+        "http-api",
+        &diy_scenes_cache_key(device),
+    )
 }
 
 /// Versions before the fetch time cached the device list under another key.

@@ -5,7 +5,8 @@ use crate::lan_api::{
     Client as LanClient, DeviceColor, DeviceStatus as LanDeviceStatus, LanDevice,
 };
 use crate::platform_api::{
-    DeviceCapability, DeviceCapabilityKind, DeviceType, GoveeApiClient, MusicModeSettings,
+    DeviceCapability, DeviceCapabilityKind, DeviceType, GoveeApiClient, HttpDeviceInfo,
+    MusicModeSettings,
 };
 use crate::service::coordinator::Coordinator;
 use crate::service::device::Device;
@@ -16,7 +17,7 @@ use crate::undoc_api::GoveeUndocumentedApi;
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Instant;
 use tokio::sync::{
@@ -84,6 +85,8 @@ pub struct State {
     hass_client: Mutex<Option<HassClient>>,
     hass_discovery_prefix: Mutex<String>,
     temperature_scale: Mutex<TemperatureScale>,
+    /// Device ids with a DIY scene list refresh in flight.
+    diy_scene_refreshes: Mutex<HashSet<String>>,
 }
 
 pub type StateHandle = Arc<State>;
@@ -1032,9 +1035,12 @@ impl State {
         Ok(())
     }
 
-    /// Returns true if `scene` is one of the device's DIY scenes. The
-    /// list is cached; if it can't be fetched quickly (e.g. the cloud is
-    /// down), this returns false so that the LAN API is used.
+    /// Returns true if `scene` is one of the device's DIY scenes. Only the
+    /// cached list is read: Govee's DIY endpoint can take ten seconds, which
+    /// would hold up every LAN scene. A background refresh keeps the cache
+    /// current, so a DIY scene added in the Govee app counts from a later
+    /// command. With nothing cached yet, this returns false and the LAN API
+    /// is used.
     async fn is_platform_diy_scene(self: &Arc<Self>, device: &Device, scene: &str) -> bool {
         let (Some(client), Some(info)) = (
             self.get_platform_client().await,
@@ -1042,20 +1048,36 @@ impl State {
         ) else {
             return false;
         };
-        match tokio::time::timeout(Duration::from_secs(3), client.get_device_diy_scenes(info)).await
+        self.refresh_diy_scenes_in_background(client, info).await;
+        crate::platform_api::cached_device_diy_scenes(info).is_some_and(|caps| {
+            caps.iter()
+                .any(|cap| crate::service::device::scene_capability_has_option(cap, scene))
+        })
+    }
+
+    /// Fetches the device's DIY scene list into the cache if it is past its
+    /// TTL, without waiting for it. At most one refresh runs per device.
+    async fn refresh_diy_scenes_in_background(
+        self: &Arc<Self>,
+        client: GoveeApiClient,
+        info: &HttpDeviceInfo,
+    ) {
+        if !self
+            .diy_scene_refreshes
+            .lock()
+            .await
+            .insert(info.device.clone())
         {
-            Ok(Ok(caps)) => caps
-                .iter()
-                .any(|cap| crate::service::device::scene_capability_has_option(cap, scene)),
-            Ok(Err(err)) => {
-                log::debug!("is_platform_diy_scene({device}): {err:#}");
-                false
-            }
-            Err(_) => {
-                log::debug!("is_platform_diy_scene({device}): timed out");
-                false
-            }
+            return;
         }
+        let state = self.clone();
+        let info = info.clone();
+        tokio::spawn(async move {
+            if let Err(err) = client.get_device_diy_scenes(&info).await {
+                log::debug!("refreshing DIY scenes for {}: {err:#}", info.device);
+            }
+            state.diy_scene_refreshes.lock().await.remove(&info.device);
+        });
     }
 
     pub async fn device_set_scene_with_music_color(
@@ -1461,6 +1483,80 @@ mod tests {
             device_type: DeviceType::Light,
             capabilities: vec![dynamic_scene_capability(instance)],
         }
+    }
+
+    #[tokio::test]
+    async fn diy_scene_check_answers_from_a_stale_cache_without_waiting_for_govee() {
+        use crate::cache::{cache_get, CacheComputeResult, CacheGetOptions};
+        use crate::platform_api::{DeviceParameters, EnumOption};
+
+        // Accepts connections and never answers, like a slow Govee endpoint.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base_url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            let mut held = vec![];
+            while let Ok((socket, _)) = listener.accept().await {
+                held.push(socket);
+            }
+        });
+
+        let info = http_device_info(&format!("stale-diy-{}", uuid::Uuid::new_v4()), "lightScene");
+        let key = format!("scene-list-diy-{}-{}", info.sku, info.device);
+        let diy = vec![DeviceCapability {
+            kind: DeviceCapabilityKind::DynamicScene,
+            instance: "diyScene".to_string(),
+            parameters: Some(DeviceParameters::Enum {
+                options: vec![EnumOption {
+                    name: "My DIY".to_string(),
+                    value: serde_json::json!(1),
+                    extras: HashMap::new(),
+                }],
+            }),
+            alarm_type: None,
+            event_state: None,
+        }];
+        // Already past its soft TTL, so a refresh is due.
+        cache_get(
+            CacheGetOptions {
+                topic: "http-api",
+                key: &key,
+                soft_ttl: Duration::ZERO,
+                hard_ttl: crate::platform_api::ONE_WEEK,
+                negative_ttl: Duration::ZERO,
+                allow_stale: true,
+            },
+            async { Ok(CacheComputeResult::WithTtl(diy, Duration::ZERO)) },
+        )
+        .await
+        .unwrap();
+
+        let state = Arc::new(State::new());
+        state
+            .set_platform_client(GoveeApiClient::new_for_test("test-key", base_url))
+            .await;
+        let device = {
+            let mut device = state.device_mut(&info.sku, &info.device).await;
+            device.set_http_device_info(info.clone());
+            device.clone()
+        };
+
+        let check = |scene: &'static str| {
+            let state = state.clone();
+            let device = device.clone();
+            async move {
+                tokio::time::timeout(
+                    Duration::from_millis(500),
+                    state.is_platform_diy_scene(&device, scene),
+                )
+                .await
+                .expect("answers without waiting for the DIY endpoint")
+            }
+        };
+        assert!(check("My DIY").await);
+        assert!(!check("Aurora").await);
+
+        server.abort();
+        crate::cache::invalidate_key("http-api", &key).unwrap();
     }
 
     #[test]
